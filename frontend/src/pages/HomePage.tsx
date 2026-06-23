@@ -1,0 +1,220 @@
+import { FormEvent, useMemo, useState } from "react";
+import { Gamepad2, Lock, Settings, UsersRound } from "lucide-react";
+import type { Color, CreateRoomPayload, JoinRoomPayload, Mode, RuleSettings } from "../types/game";
+import { COLORS, colorHex, readableColor } from "../utils/colors";
+import { SettingsModal } from "../components/SettingsModal/SettingsModal";
+
+interface Props {
+  onCreate: (payload: CreateRoomPayload) => Promise<void>;
+  onJoin: (roomCode: string, payload: JoinRoomPayload, mode: Mode) => Promise<void>;
+}
+
+const defaultRules: RuleSettings = {
+  require_six_to_start: true,
+  extra_turn_on_six: true,
+  extra_turn_on_capture: true,
+  extra_turn_on_finish: true,
+  three_sixes_penalty: true,
+  safe_tile_captures: false,
+  quick_mode: false,
+  bot_six_boost_enabled: false,
+};
+
+export function HomePage({ onCreate, onJoin }: Props) {
+  const [mode, setMode] = useState<Mode>("online");
+  const [username, setUsername] = useState("Player");
+  const [roomCode, setRoomCode] = useState("");
+  const [color, setColor] = useState<Color>("red");
+  const [maxPlayers, setMaxPlayers] = useState(4);
+  const [privateRoom, setPrivateRoom] = useState(false);
+  const [allowBots, setAllowBots] = useState(true);
+  const [rulesPreset, setRulesPreset] = useState<"standard" | "quick">("standard");
+  const [rules, setRules] = useState(defaultRules);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const normalizedRules = useMemo(
+    () => ({ ...rules, quick_mode: rulesPreset === "quick" }),
+    [rules, rulesPreset],
+  );
+
+  const submitCreate = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await onCreate({
+        username,
+        color,
+        max_players: maxPlayers,
+        private_room: privateRoom,
+        allow_bots: allowBots,
+        rules_preset: rulesPreset,
+        rules: normalizedRules,
+        mode,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitJoin = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await onJoin(roomCode, { username, color }, "online");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-12 w-12 place-items-center rounded-lg bg-slate-950 text-white shadow-token">
+            <Gamepad2 size={25} />
+          </span>
+          <div>
+            <h1 className="text-3xl font-black text-slate-950 sm:text-4xl">Ludo Royale</h1>
+            <p className="text-sm font-bold text-slate-600">Local pass-and-play and realtime rooms</p>
+          </div>
+        </div>
+        <button
+          onClick={() => setSettingsOpen(true)}
+          className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 shadow-sm hover:bg-slate-50"
+        >
+          <Settings size={17} /> Rules
+        </button>
+      </header>
+
+      <section className="mt-6 grid flex-1 items-center gap-6 lg:grid-cols-[1.05fr_.95fr]">
+        <div className="rounded-lg border border-white/70 bg-white/80 p-5 shadow-board backdrop-blur">
+          <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
+            {(["online", "local"] as Mode[]).map((item) => (
+              <button
+                key={item}
+                onClick={() => setMode(item)}
+                className={`rounded-md px-4 py-3 text-sm font-black capitalize transition ${
+                  mode === item ? "bg-slate-950 text-white shadow-sm" : "text-slate-600 hover:bg-white"
+                }`}
+              >
+                {item === "online" ? "Online" : "Local"}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={submitCreate} className="grid gap-4">
+            <label className="grid gap-2">
+              <span className="text-sm font-black text-slate-700">Name</span>
+              <input
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-3 font-bold outline-none focus:border-slate-950"
+                maxLength={32}
+                required
+              />
+            </label>
+
+            <ColorPicker selected={color} onSelect={setColor} />
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-2">
+                <span className="text-sm font-black text-slate-700">Players</span>
+                <select
+                  value={maxPlayers}
+                  onChange={(event) => setMaxPlayers(Number(event.target.value))}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-3 font-bold outline-none focus:border-slate-950"
+                >
+                  {[2, 3, 4].map((count) => (
+                    <option key={count} value={count}>{count}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-2">
+                <span className="text-sm font-black text-slate-700">Ruleset</span>
+                <select
+                  value={rulesPreset}
+                  onChange={(event) => setRulesPreset(event.target.value as "standard" | "quick")}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-3 font-bold capitalize outline-none focus:border-slate-950"
+                >
+                  <option value="standard">Standard</option>
+                  <option value="quick">Quick</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <span className="flex items-center gap-2 text-sm font-black text-slate-700"><Lock size={16} /> Private</span>
+                <input type="checkbox" checked={privateRoom} onChange={(event) => setPrivateRoom(event.target.checked)} className="h-5 w-5 accent-slate-950" />
+              </label>
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <span className="flex items-center gap-2 text-sm font-black text-slate-700"><UsersRound size={16} /> Bots</span>
+                <input type="checkbox" checked={allowBots} onChange={(event) => setAllowBots(event.target.checked)} className="h-5 w-5 accent-slate-950" />
+              </label>
+            </div>
+
+            <button
+              disabled={busy}
+              className="rounded-lg bg-slate-950 px-5 py-3 text-base font-black text-white shadow-token transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-slate-400"
+            >
+              Create {mode === "local" ? "Local Game" : "Room"}
+            </button>
+          </form>
+        </div>
+
+        <div className="rounded-lg border border-white/70 bg-slate-950 p-5 text-white shadow-board">
+          <div className="mb-5">
+            <h2 className="text-2xl font-black">Join Room</h2>
+            <p className="mt-1 text-sm font-bold text-slate-300">Enter a code from the host.</p>
+          </div>
+          <form onSubmit={submitJoin} className="grid gap-4">
+            <label className="grid gap-2">
+              <span className="text-sm font-black text-slate-200">Room Code</span>
+              <input
+                value={roomCode}
+                onChange={(event) => setRoomCode(event.target.value.toUpperCase())}
+                className="rounded-lg border border-white/10 bg-white px-4 py-3 text-xl font-black uppercase tracking-normal text-slate-950 outline-none focus:border-amber-300"
+                maxLength={6}
+                required
+              />
+            </label>
+            <ColorPicker selected={color} onSelect={setColor} dark />
+            <button
+              disabled={busy}
+              className="rounded-lg bg-amber-300 px-5 py-3 text-base font-black text-slate-950 shadow-token transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-slate-500"
+            >
+              Join
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <SettingsModal open={settingsOpen} rules={rules} onChange={setRules} onClose={() => setSettingsOpen(false)} />
+    </main>
+  );
+}
+
+function ColorPicker({ selected, onSelect, dark = false }: { selected: Color; onSelect: (color: Color) => void; dark?: boolean }) {
+  return (
+    <div className="grid gap-2">
+      <span className={`text-sm font-black ${dark ? "text-slate-200" : "text-slate-700"}`}>Color</span>
+      <div className="grid grid-cols-4 gap-2">
+        {COLORS.map((item) => (
+          <button
+            type="button"
+            key={item}
+            onClick={() => onSelect(item)}
+            className={`rounded-lg border-2 px-3 py-3 text-sm font-black capitalize transition ${
+              selected === item ? "border-slate-950 ring-4 ring-amber-300" : "border-transparent"
+            }`}
+            style={{ backgroundColor: colorHex[item], color: readableColor(item) }}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+

@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ludo
+      POSTGRES_USER: ludo
+      POSTGRES_PASSWORD: ludo
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "psql -U ludo -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname = 'ludo'\" | grep -q 1",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      APP_NAME: Ludo Royale
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://ludo:ludo@postgres:5432/ludo
+      FRONTEND_ORIGIN: http://localhost:8080
+      DB_STARTUP_ATTEMPTS: 30
+      DB_STARTUP_RETRY_SECONDS: 1
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+        VITE_WS_URL: ws://localhost:8000
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
