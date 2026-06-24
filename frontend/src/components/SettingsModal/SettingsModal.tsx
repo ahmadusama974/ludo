@@ -53,6 +53,22 @@ export function SettingsModal({ open, rules, onChange, onClose }: Props) {
               />
             </label>
           ))}
+          <label className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 sm:col-span-2">
+            <span className="text-sm font-bold text-slate-700">Opening assist after missed turns</span>
+            <input
+              type="number"
+              min={0}
+              max={12}
+              value={rules.opening_assist_after}
+              onChange={(event) =>
+                onChange({
+                  ...rules,
+                  opening_assist_after: Math.max(0, Math.min(12, Number(event.target.value) || 0)),
+                })
+              }
+              className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm font-black text-slate-900 outline-none focus:border-slate-900"
+            />
+          </label>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 from app.game.board import FINISH_PROGRESS, absolute_path_index, rebuild_board
 from app.game.bots import choose_bot_move
 from app.game.dice import roll_die
-from app.game.movement import apply_valid_move, calculate_valid_moves, current_player
+from app.game.movement import apply_valid_move, calculate_valid_moves, current_player, player_has_token_in_play
 from app.game.state import (
     COLORS,
     ChatMessage,
@@ -205,6 +205,7 @@ def roll_for_player(state: GameState, player_id: str, force: int | None = None) 
 
     state.valid_moves = calculate_valid_moves(state)
     if not state.valid_moves:
+        track_opening_miss(state, player)
         log(state, "turn", f"{player.username} has no valid moves.")
         clear_roll(state)
         advance_turn(state)
@@ -216,6 +217,10 @@ def move_selected_token(state: GameState, player_id: str, token_id: str) -> Game
     player = require_current_player(state, player_id)
     if not state.dice_rolled:
         raise GameError("Roll the dice before moving.")
+    if token_id not in state.tokens:
+        raise GameError("That token does not exist.")
+
+    state.valid_moves = calculate_valid_moves(state)
     move = next((valid for valid in state.valid_moves if valid.token_id == token_id), None)
     if move is None:
         raise GameError("That token cannot move for the current dice roll.")
@@ -223,6 +228,7 @@ def move_selected_token(state: GameState, player_id: str, token_id: str) -> Game
     token = state.tokens[token_id]
     was_home = token.state == "home"
     captured, finished = apply_valid_move(state, move)
+    player.skipped_turns = 0
     if was_home:
         log(state, "move", f"{player.username} moved a token out of home.")
     elif finished:
@@ -314,6 +320,23 @@ def should_get_extra_turn(state: GameState, player_id: str, captured: bool, fini
     return False
 
 
+def track_opening_miss(state: GameState, player: Player) -> None:
+    threshold = state.settings.rules.opening_assist_after
+    if (
+        threshold <= 0
+        or not state.settings.rules.require_six_to_start
+        or state.dice_value == 6
+        or player_has_token_in_play(state, player.id)
+    ):
+        return
+
+    player.skipped_turns += 1
+    if player.skipped_turns >= threshold:
+        log(state, "assist", f"{player.username} can enter a token without a 6 on their next turn.")
+    else:
+        log(state, "assist", f"{player.username} missed entry roll {player.skipped_turns}/{threshold}.")
+
+
 def advance_turn(state: GameState) -> None:
     if not state.players:
         state.current_turn_player_id = None
@@ -376,4 +399,3 @@ def ensure_active(state: GameState) -> None:
 
 def export_state(state: GameState) -> dict:
     return model_to_dict(touch(state))
-

@@ -13,16 +13,17 @@ interface Props {
   actorId: string | null;
   localPlayerIds: string[];
   connected: boolean;
+  actionPending: boolean;
   onRoll: () => void;
   onMove: (tokenId: string) => void;
   onChat: (message: string) => void;
   onLeave: () => void;
 }
 
-export function GamePage({ state, actorId, localPlayerIds, connected, onRoll, onMove, onChat, onLeave }: Props) {
+export function GamePage({ state, actorId, localPlayerIds, connected, actionPending, onRoll, onMove, onChat, onLeave }: Props) {
   const [rankingsOpen, setRankingsOpen] = useState(state.status === "finished");
   const actor = state.players.find((player) => player.id === actorId) ?? null;
-  const canAct = Boolean(actorId && state.current_turn_player_id === actorId && localPlayerIds.includes(actorId));
+  const canAct = Boolean(actorId && state.current_turn_player_id === actorId && localPlayerIds.includes(actorId) && !actionPending);
   const orderedPlayers = useMemo(() => state.players, [state.players]);
 
   return (
@@ -75,4 +76,3 @@ export function GamePage({ state, actorId, localPlayerIds, connected, onRoll, on
     </main>
   );
 }
-

@@ -4,14 +4,19 @@ import { createRoom, fetchRoom, joinRoom } from "./api/client";
 import { useRoomSocket } from "./websocket/useRoomSocket";
 import type { CreateRoomPayload, GameState, JoinRoomPayload, Mode } from "./types/game";
 import { clearSession, loadSession, saveSession, type Session } from "./stores/session";
+import { applyTheme, getInitialTheme, type Theme } from "./stores/theme";
 import { HomePage } from "./pages/HomePage";
 import { LobbyPage } from "./pages/LobbyPage";
 import { GamePage } from "./pages/GamePage";
+import { ThemeToggle } from "./components/ThemeToggle/ThemeToggle";
 
 export default function App() {
   const [session, setSessionState] = useState<Session | null>(() => loadSession());
   const [state, setState] = useState<GameState | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
   const lastLogId = useRef<string | null>(null);
+  const pendingTimeout = useRef<number | null>(null);
 
   const setSession = useCallback((next: Session | null) => {
     setSessionState(next);
@@ -19,13 +24,23 @@ export default function App() {
     else clearSession();
   }, []);
 
+  const clearPendingAction = useCallback(() => {
+    setActionPending(false);
+    if (pendingTimeout.current !== null) {
+      window.clearTimeout(pendingTimeout.current);
+      pendingTimeout.current = null;
+    }
+  }, []);
+
   const onState = useCallback((next: GameState) => {
     setState(next);
-  }, []);
+    clearPendingAction();
+  }, [clearPendingAction]);
 
   const onError = useCallback((message: string) => {
     toast.error(message);
-  }, []);
+    clearPendingAction();
+  }, [clearPendingAction]);
 
   const { connected, send } = useRoomSocket({
     roomCode: session?.roomCode ?? null,
@@ -33,6 +48,10 @@ export default function App() {
     onState,
     onError,
   });
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     if (!session?.roomCode) return;
@@ -100,8 +119,22 @@ export default function App() {
       toast.error("No active local player.");
       return;
     }
+    if (actionPending) return;
+    setActionPending(true);
+    pendingTimeout.current = window.setTimeout(() => {
+      setActionPending(false);
+      pendingTimeout.current = null;
+    }, 5000);
     send(type, actorId, payload);
   };
+
+  useEffect(() => {
+    return () => {
+      if (pendingTimeout.current !== null) {
+        window.clearTimeout(pendingTimeout.current);
+      }
+    };
+  }, []);
 
   const leave = () => {
     if (session?.playerId) {
@@ -112,11 +145,18 @@ export default function App() {
   };
 
   if (!session || !state) {
-    return <HomePage onCreate={handleCreate} onJoin={handleJoin} />;
+    return (
+      <>
+        <ThemeToggle theme={theme} onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))} />
+        <HomePage onCreate={handleCreate} onJoin={handleJoin} />
+      </>
+    );
   }
 
   if (state.status === "waiting") {
     return (
+      <>
+      <ThemeToggle theme={theme} onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))} />
       <LobbyPage
         state={state}
         playerId={session.playerId}
@@ -130,20 +170,24 @@ export default function App() {
         onChat={(message) => send("send_chat_message", session.playerId, { message })}
         onLeave={leave}
       />
+      </>
     );
   }
 
   return (
+    <>
+    <ThemeToggle theme={theme} onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))} />
     <GamePage
       state={state}
       actorId={actorId}
       localPlayerIds={localPlayerIds}
       connected={connected}
+      actionPending={actionPending}
       onRoll={() => act("roll_dice")}
       onMove={(tokenId) => act("move_token", { token_id: tokenId })}
       onChat={(message) => send("send_chat_message", session.playerId, { message })}
       onLeave={leave}
     />
+    </>
   );
 }
-

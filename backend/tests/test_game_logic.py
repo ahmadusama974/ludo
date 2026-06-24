@@ -28,6 +28,34 @@ def test_roll_dice_and_home_move_requires_six():
     assert len(state.valid_moves) == 4
 
 
+def test_opening_assist_allows_entry_after_missed_turns():
+    state, red, _ = make_started_state(RuleSettings(opening_assist_after=2))
+
+    actions.roll_for_player(state, red, force=1)
+    assert next(player for player in state.players if player.id == red).skipped_turns == 1
+
+    state.current_turn_player_id = red
+    actions.roll_for_player(state, red, force=2)
+    assert next(player for player in state.players if player.id == red).skipped_turns == 2
+
+    state.current_turn_player_id = red
+    actions.roll_for_player(state, red, force=3)
+    assert len(state.valid_moves) == 4
+    token_id = state.valid_moves[0].token_id
+    actions.move_selected_token(state, red, token_id)
+    assert state.tokens[token_id].state == "active"
+    assert next(player for player in state.players if player.id == red).skipped_turns == 0
+
+
+def test_opening_assist_can_be_disabled():
+    state, red, _ = make_started_state(RuleSettings(opening_assist_after=0))
+    for value in [1, 2, 3]:
+        state.current_turn_player_id = red
+        actions.roll_for_player(state, red, force=value)
+    assert next(player for player in state.players if player.id == red).skipped_turns == 0
+    assert state.valid_moves == []
+
+
 def test_move_token_from_home_to_start():
     state, red, _ = make_started_state()
     actions.roll_for_player(state, red, force=6)
@@ -37,6 +65,15 @@ def test_move_token_from_home_to_start():
     assert token.state == "active"
     assert token.position == 0
     assert token.path_index == absolute_path_index("red", 0)
+
+
+def test_move_recalculates_stale_valid_moves():
+    state, red, _ = make_started_state()
+    actions.roll_for_player(state, red, force=6)
+    token_id = state.valid_moves[0].token_id
+    state.valid_moves = []
+    actions.move_selected_token(state, red, token_id)
+    assert state.tokens[token_id].state == "active"
 
 
 def test_capture_on_non_safe_tile():

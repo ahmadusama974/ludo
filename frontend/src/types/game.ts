@@ -5,6 +5,7 @@ export type Mode = "online" | "local";
 
 export interface RuleSettings {
   require_six_to_start: boolean;
+  opening_assist_after: number;
   extra_turn_on_six: boolean;
   extra_turn_on_capture: boolean;
   extra_turn_on_finish: boolean;
@@ -127,4 +128,3 @@ export interface JoinRoomPayload {
   username: string;
   color: Color;
 }
-

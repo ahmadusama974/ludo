@@ -40,7 +40,7 @@ def calculate_valid_moves(state: GameState) -> list[ValidMove]:
 
 def preview_move(state: GameState, token: Token, dice_value: int) -> ValidMove | None:
     if token.state == "home":
-        if state.settings.rules.require_six_to_start and dice_value != 6:
+        if state.settings.rules.require_six_to_start and dice_value != 6 and not opening_assist_available(state, token.player_id):
             return None
         destination = absolute_path_index(token.color, 0)
         captures = captures_at(state, token.player_id, destination)
@@ -145,8 +145,24 @@ def captures_at(state: GameState, player_id: str, path_index: int) -> list[str]:
     return captures
 
 
+def opening_assist_available(state: GameState, player_id: str) -> bool:
+    threshold = state.settings.rules.opening_assist_after
+    if threshold <= 0:
+        return False
+    player = next((candidate for candidate in state.players if candidate.id == player_id), None)
+    if player is None or player.skipped_turns < threshold:
+        return False
+    return not player_has_token_in_play(state, player_id)
+
+
+def player_has_token_in_play(state: GameState, player_id: str) -> bool:
+    return any(
+        token.player_id == player_id and token.state in {"active", "final_path"}
+        for token in state.tokens.values()
+    )
+
+
 def current_player(state: GameState):
     if state.current_turn_player_id is None:
         return None
     return next((player for player in state.players if player.id == state.current_turn_player_id), None)
-

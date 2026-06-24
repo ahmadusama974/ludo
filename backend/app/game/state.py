@@ -17,6 +17,7 @@ def now_iso() -> str:
 
 class RuleSettings(BaseModel):
     require_six_to_start: bool = True
+    opening_assist_after: int = Field(default=3, ge=0, le=12)
     extra_turn_on_six: bool = True
     extra_turn_on_capture: bool = True
     extra_turn_on_finish: bool = True
@@ -128,4 +129,3 @@ def parse_game_state(data: dict) -> GameState:
     if hasattr(GameState, "model_validate"):
         return GameState.model_validate(data)
     return GameState.parse_obj(data)
-

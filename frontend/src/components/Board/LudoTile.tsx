@@ -1,23 +1,17 @@
 import clsx from "clsx";
 import { Star, Trophy } from "lucide-react";
-import type { Color, Tile, Token as TokenType, ValidMove } from "../../types/game";
+import type { Color, Tile } from "../../types/game";
 import { colorHex } from "../../utils/colors";
-import { Token } from "./Token";
 
 interface Props {
   tile: Tile | undefined;
   row: number;
   col: number;
-  tokens: Record<string, TokenType>;
-  validMoves: ValidMove[];
-  canAct: boolean;
-  onMove: (tokenId: string) => void;
 }
 
-export function LudoTile({ tile, row, col, tokens, validMoves, canAct, onMove }: Props) {
+export function LudoTile({ tile, row, col }: Props) {
   const baseColor = homeColorForCell(row, col);
-  const occupants = tile?.occupants ?? [];
-  const validTokenIds = new Set(validMoves.map((move) => move.token_id));
+  const hasStack = Boolean(tile && tile.occupants.length > 1);
 
   return (
     <div
@@ -45,26 +39,17 @@ export function LudoTile({ tile, row, col, tokens, validMoves, canAct, onMove }:
       {tile?.type === "finish" && (
         <Trophy className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 text-amber-300" />
       )}
+      {hasStack && (
+        <span className="absolute right-0.5 top-0.5 z-10 grid h-4 w-4 place-items-center rounded-full bg-slate-950 text-[10px] font-black text-white shadow-sm">
+          {tile!.occupants.length}
+        </span>
+      )}
       {tile?.color && tile.type !== "home" && tile.type !== "final" && (
         <span
           className="absolute inset-x-1 bottom-1 h-1 rounded-full"
           style={{ backgroundColor: colorHex[tile.color] }}
         />
       )}
-      {occupants.map((tokenId, index) => {
-        const token = tokens[tokenId];
-        if (!token) return null;
-        return (
-          <Token
-            key={tokenId}
-            token={token}
-            index={index}
-            total={occupants.length}
-            movable={canAct && validTokenIds.has(tokenId)}
-            onClick={() => onMove(tokenId)}
-          />
-        );
-      })}
     </div>
   );
 }

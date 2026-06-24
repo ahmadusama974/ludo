@@ -11,6 +11,7 @@ interface Props {
 
 const defaultRules: RuleSettings = {
   require_six_to_start: true,
+  opening_assist_after: 3,
   extra_turn_on_six: true,
   extra_turn_on_capture: true,
   extra_turn_on_finish: true,
@@ -217,4 +218,3 @@ function ColorPicker({ selected, onSelect, dark = false }: { selected: Color; on
     </div>
   );
 }
-
