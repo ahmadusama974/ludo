@@ -25,6 +25,30 @@ export function LudoBoard({ state, canAct, onMove }: Props) {
   const displayTilesRef = useRef<Record<string, string>>({});
   const [displayTiles, setDisplayTiles] = useState<Record<string, string>>({});
   const [movingTokens, setMovingTokens] = useState<Set<string>>(new Set());
+  const [previewTokenId, setPreviewTokenId] = useState<string | null>(null);
+  const previewMove = useMemo(
+    () => state.valid_moves.find((move) => move.token_id === previewTokenId) ?? null,
+    [previewTokenId, state.valid_moves],
+  );
+  const previewTileIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!previewMove) return ids;
+    if (previewMove.finishes) ids.add("finish");
+    if (previewMove.destination_path_index !== null) ids.add(`track-${previewMove.destination_path_index}`);
+    if (previewMove.destination_final_path_index !== null) {
+      const token = state.tokens[previewMove.token_id];
+      if (token) ids.add(`${token.color}-final-${previewMove.destination_final_path_index}`);
+    }
+    return ids;
+  }, [previewMove, state.tokens]);
+  const captureTileIds = useMemo(() => {
+    const ids = new Set<string>();
+    previewMove?.captures.forEach((tokenId) => {
+      const tileId = tokenTiles.get(tokenId);
+      if (tileId) ids.add(tileId);
+    });
+    return ids;
+  }, [previewMove, tokenTiles]);
 
   useEffect(() => {
     animationTimers.current.forEach((timer) => window.clearTimeout(timer));
@@ -68,7 +92,7 @@ export function LudoBoard({ state, canAct, onMove }: Props) {
       nextDisplayTiles[token.id] = currentDisplayTiles[token.id] ?? previousTileId;
       const route = buildTokenRoute(previousToken, token).filter((tileId) => tileById.has(tileId));
       const steps = route.length ? route : [currentTileId];
-      const stepMs = steps.length <= 1 ? 180 : 132;
+      const stepMs = animationStepMs(state.settings.animation_speed, steps.length);
 
       steps.forEach((tileId, index) => {
         const timer = window.setTimeout(() => {
@@ -134,6 +158,8 @@ export function LudoBoard({ state, canAct, onMove }: Props) {
                 row={row}
                 col={col}
                 tile={tileMap.get(`${row}-${col}`)}
+                preview={Boolean(tileMap.get(`${row}-${col}`) && previewTileIds.has(tileMap.get(`${row}-${col}`)!.id))}
+                capturePreview={Boolean(tileMap.get(`${row}-${col}`) && captureTileIds.has(tileMap.get(`${row}-${col}`)!.id))}
               />
             )),
           )}
@@ -151,6 +177,9 @@ export function LudoBoard({ state, canAct, onMove }: Props) {
                   total={total}
                   movable={canAct && validTokenIds.has(token.id)}
                   moving={movingTokens.has(token.id)}
+                  stepMs={animationStepMs(state.settings.animation_speed, 2)}
+                  onPreviewStart={() => setPreviewTokenId(token.id)}
+                  onPreviewEnd={() => setPreviewTokenId((current) => (current === token.id ? null : current))}
                   onClick={() => onMove(token.id)}
                 />
               );
@@ -160,6 +189,12 @@ export function LudoBoard({ state, canAct, onMove }: Props) {
       </div>
     </section>
   );
+}
+
+function animationStepMs(speed: string, steps: number) {
+  if (speed === "slow") return steps <= 1 ? 260 : 190;
+  if (speed === "fast") return steps <= 1 ? 120 : 78;
+  return steps <= 1 ? 180 : 132;
 }
 
 const START_INDEX: Record<Color, number> = {
@@ -180,21 +215,54 @@ function buildTokenRoute(previous: GameToken, current: GameToken) {
   const currentTileId = tileIdForToken(current);
   if (!currentTileId) return [];
 
-  const isForwardMove =
-    previous.color === current.color &&
-    previous.position >= 0 &&
-    current.position > previous.position &&
-    current.position <= FINISH_PROGRESS;
-
-  if (!isForwardMove) {
+  if (previous.color !== current.color || previous.state === "home" || current.state === "home") {
     return [currentTileId];
   }
 
   const route: string[] = [];
-  for (let progress = previous.position + 1; progress <= current.position; progress += 1) {
-    route.push(tileIdForProgress(current.color, progress));
+
+  if (previous.state === "active" && current.state === "active") {
+    const start = activeProgress(previous);
+    const end = activeProgress(current);
+    if (start === null || end === null) return [currentTileId];
+    pushTrackRoute(route, current.color, start, end);
+    return route.length ? route : [currentTileId];
   }
-  return route;
+
+  if (previous.state === "active" && current.state === "final_path") {
+    const start = activeProgress(previous);
+    const end = finalPathIndex(current);
+    if (start === null || end === null) return [currentTileId];
+    for (let progress = start + 1; progress < TRACK_LENGTH; progress += 1) {
+      route.push(tileIdForProgress(current.color, progress));
+    }
+    for (let index = 0; index <= end; index += 1) {
+      route.push(`${current.color}-final-${index}`);
+    }
+    return route.length ? route : [currentTileId];
+  }
+
+  if (previous.state === "final_path" && current.state === "final_path") {
+    const start = finalPathIndex(previous);
+    const end = finalPathIndex(current);
+    if (start === null || end === null || end <= start) return [currentTileId];
+    for (let index = start + 1; index <= end; index += 1) {
+      route.push(`${current.color}-final-${index}`);
+    }
+    return route;
+  }
+
+  if (previous.state === "final_path" && current.state === "finished") {
+    const start = finalPathIndex(previous);
+    if (start === null) return [currentTileId];
+    for (let index = start + 1; index < FINISH_PROGRESS - TRACK_LENGTH; index += 1) {
+      route.push(`${current.color}-final-${index}`);
+    }
+    route.push("finish");
+    return route;
+  }
+
+  return [currentTileId];
 }
 
 function tileIdForToken(token: GameToken) {
@@ -213,4 +281,40 @@ function tileIdForProgress(color: Color, progress: number) {
     return `${color}-final-${progress - TRACK_LENGTH}`;
   }
   return "finish";
+}
+
+function activeProgress(token: GameToken) {
+  if (token.path_index !== null) {
+    return (token.path_index - START_INDEX[token.color] + TRACK_LENGTH) % TRACK_LENGTH;
+  }
+  if (token.position >= 0) {
+    return token.position % TRACK_LENGTH;
+  }
+  return null;
+}
+
+function finalPathIndex(token: GameToken) {
+  if (token.final_path_index !== null) {
+    return token.final_path_index;
+  }
+  if (token.position >= TRACK_LENGTH && token.position < FINISH_PROGRESS) {
+    return token.position - TRACK_LENGTH;
+  }
+  return null;
+}
+
+function pushTrackRoute(route: string[], color: Color, start: number, end: number) {
+  if (end >= start) {
+    for (let progress = start + 1; progress <= end; progress += 1) {
+      route.push(tileIdForProgress(color, progress));
+    }
+    return;
+  }
+
+  for (let progress = start + 1; progress < TRACK_LENGTH; progress += 1) {
+    route.push(tileIdForProgress(color, progress));
+  }
+  for (let progress = 0; progress <= end; progress += 1) {
+    route.push(tileIdForProgress(color, progress));
+  }
 }

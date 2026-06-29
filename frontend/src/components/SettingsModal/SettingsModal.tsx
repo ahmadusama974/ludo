@@ -10,6 +10,7 @@ interface Props {
 
 const toggles: { key: keyof RuleSettings; label: string }[] = [
   { key: "require_six_to_start", label: "Require 6 to start" },
+  { key: "capture_required_to_enter_home", label: "Capture required for home" },
   { key: "extra_turn_on_six", label: "Extra turn on 6" },
   { key: "extra_turn_on_capture", label: "Extra turn on capture" },
   { key: "extra_turn_on_finish", label: "Extra turn on finish" },

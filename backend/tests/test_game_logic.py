@@ -76,6 +76,27 @@ def test_move_recalculates_stale_valid_moves():
     assert state.tokens[token_id].state == "active"
 
 
+def test_reconnect_by_username_returns_existing_player():
+    state, red, _ = make_started_state()
+    actions.disconnect_player(state, red)
+    player_id = actions.reconnect_by_username(state, "Ada")
+    player = next(player for player in state.players if player.id == red)
+    assert player_id == red
+    assert player.is_connected is True
+
+
+def test_host_can_create_rematch_lobby():
+    state, red, _ = make_started_state()
+    state.status = "finished"
+    state.winner = red
+    state.rankings = [red]
+    actions.rematch_game(state, red)
+    assert state.status == "waiting"
+    assert state.tokens == {}
+    assert state.winner is None
+    assert next(player for player in state.players if player.id == red).ready is True
+
+
 def test_capture_on_non_safe_tile():
     rules = RuleSettings(require_six_to_start=False, extra_turn_on_six=False)
     state, red, blue = make_started_state(rules)
@@ -115,6 +136,7 @@ def test_final_path_and_exact_finish_required():
     state, red, _ = make_started_state(RuleSettings(require_six_to_start=False))
     token = next(token for token in state.tokens.values() if token.player_id == red)
     token.state = "active"
+    token.has_captured = True
     token.position = 51
     token.path_index = absolute_path_index("red", 51)
     for other in state.tokens.values():
@@ -130,6 +152,38 @@ def test_final_path_and_exact_finish_required():
     state.current_turn_player_id = red
     actions.roll_for_player(state, red, force=6)
     assert state.valid_moves == []
+
+
+def test_capture_required_token_goes_around_instead_of_home_lane():
+    state, red, _ = make_started_state(RuleSettings(require_six_to_start=False, extra_turn_on_six=False))
+    token = next(token for token in state.tokens.values() if token.player_id == red)
+    token.state = "active"
+    token.position = 51
+    token.path_index = absolute_path_index("red", 51)
+    state.current_turn_player_id = red
+    actions.roll_for_player(state, red, force=2)
+    assert state.valid_moves[0].to_state == "active"
+    assert state.valid_moves[0].destination_path_index == absolute_path_index("red", 1)
+    actions.move_selected_token(state, red, token.id)
+    assert token.state == "active"
+    assert token.position == 1
+    assert token.path_index == absolute_path_index("red", 1)
+
+
+def test_capture_unlocks_home_lane_and_preserves_final_progress():
+    state, red, _ = make_started_state(RuleSettings(require_six_to_start=False, extra_turn_on_six=False))
+    token = next(token for token in state.tokens.values() if token.player_id == red)
+    token.state = "active"
+    token.has_captured = True
+    token.position = 51
+    token.path_index = absolute_path_index("red", 51)
+    state.current_turn_player_id = red
+    actions.roll_for_player(state, red, force=2)
+    assert state.valid_moves[0].to_state == "final_path"
+    actions.move_selected_token(state, red, token.id)
+    assert token.state == "final_path"
+    assert token.position == 53
+    assert token.final_path_index == 1
 
 
 def test_three_sixes_penalty_skips_turn():
@@ -152,6 +206,7 @@ def test_bot_prefers_finishing_move():
     state.current_turn_player_id = bot.id
     token = next(token for token in state.tokens.values() if token.player_id == bot.id)
     token.state = "final_path"
+    token.has_captured = True
     token.final_path_index = 5
     token.position = 57
     actions.roll_for_player(state, bot.id, force=1)

@@ -7,9 +7,10 @@ import { COLORS, colorHex, readableColor } from "../utils/colors";
 
 interface Props {
   state: GameState;
-  playerId: string;
+  playerId: string | null;
   localPlayerIds: string[];
   connected: boolean;
+  spectator: boolean;
   onReady: (ready: boolean) => void;
   onStart: () => void;
   onAddBot: () => void;
@@ -24,6 +25,7 @@ export function LobbyPage({
   playerId,
   localPlayerIds,
   connected,
+  spectator,
   onReady,
   onStart,
   onAddBot,
@@ -32,7 +34,7 @@ export function LobbyPage({
   onChat,
   onLeave,
 }: Props) {
-  const me = state.players.find((player) => player.id === playerId)!;
+  const me = state.players.find((player) => player.id === playerId) ?? null;
   const isHost = Boolean(me?.is_host);
   const taken = new Set(state.players.map((player) => player.color));
   const openColors = COLORS.filter((color) => !taken.has(color));
@@ -40,6 +42,11 @@ export function LobbyPage({
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+      {!connected && (
+        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">
+          Reconnecting to the room...
+        </div>
+      )}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/70 bg-white/85 p-4 shadow-token backdrop-blur">
         <div>
           <p className="text-xs font-black uppercase tracking-normal text-slate-500">Room</p>
@@ -76,7 +83,7 @@ export function LobbyPage({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {!me?.is_bot && (
+                {me && !me.is_bot && !spectator && (
                   <button
                     onClick={() => onReady(!me.ready)}
                     className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-black text-white shadow-sm hover:bg-slate-800"
@@ -122,7 +129,7 @@ export function LobbyPage({
             </div>
           </div>
 
-          {state.mode === "local" && (
+          {state.mode === "local" && !spectator && (
             <LocalJoinCard openColors={openColors} onLocalJoin={onLocalJoin} localPlayerIds={localPlayerIds} players={state.players} />
           )}
         </div>
@@ -217,4 +224,3 @@ function LocalJoinCard({
     </form>
   );
 }
-

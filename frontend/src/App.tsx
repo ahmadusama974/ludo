@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { createRoom, fetchRoom, joinRoom } from "./api/client";
+import { createRoom, fetchRoom, joinRoom, listPublicRooms, reconnectRoom } from "./api/client";
 import { useRoomSocket } from "./websocket/useRoomSocket";
-import type { CreateRoomPayload, GameState, JoinRoomPayload, Mode } from "./types/game";
+import type { CreateRoomPayload, GameState, JoinRoomPayload, Mode, PublicRoom } from "./types/game";
 import { clearSession, loadSession, saveSession, type Session } from "./stores/session";
 import { applyTheme, getInitialTheme, type Theme } from "./stores/theme";
 import { HomePage } from "./pages/HomePage";
 import { LobbyPage } from "./pages/LobbyPage";
 import { GamePage } from "./pages/GamePage";
 import { ThemeToggle } from "./components/ThemeToggle/ThemeToggle";
+import { SoundToggle } from "./components/SoundToggle/SoundToggle";
+import { playGameSound } from "./utils/sound";
 
 export default function App() {
   const [session, setSessionState] = useState<Session | null>(() => loadSession());
   const [state, setState] = useState<GameState | null>(null);
+  const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
   const [actionPending, setActionPending] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem("ludo-royale-sound") !== "off");
   const lastLogId = useRef<string | null>(null);
   const pendingTimeout = useRef<number | null>(null);
 
@@ -54,6 +58,10 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    localStorage.setItem("ludo-royale-sound", soundEnabled ? "on" : "off");
+  }, [soundEnabled]);
+
+  useEffect(() => {
     if (!session?.roomCode) return;
     fetchRoom(session.roomCode)
       .then(setState)
@@ -64,8 +72,8 @@ export default function App() {
     const newest = state?.game_log?.[0];
     if (!newest || newest.id === lastLogId.current) return;
     lastLogId.current = newest.id;
-    toast(newest.message);
-  }, [state?.game_log]);
+    playGameSound(newest, soundEnabled);
+  }, [soundEnabled, state?.game_log]);
 
   const localPlayerIds = useMemo(() => session?.localPlayerIds ?? [], [session?.localPlayerIds]);
   const setNextTheme = useCallback((next: Theme) => setTheme(next), []);
@@ -91,6 +99,11 @@ export default function App() {
     setSession(nextSession);
   };
 
+  const refreshPublicRooms = useCallback(async () => {
+    const rooms = await listPublicRooms();
+    setPublicRooms(rooms);
+  }, []);
+
   const handleJoin = async (roomCode: string, payload: JoinRoomPayload, mode: Mode) => {
     const response = await joinRoom(roomCode, payload);
     const nextSession: Session = {
@@ -102,6 +115,32 @@ export default function App() {
     };
     setState(response.state);
     setSession(nextSession);
+  };
+
+  const handleReconnect = async (roomCode: string, username: string) => {
+    const response = await reconnectRoom(roomCode, { username });
+    const nextSession: Session = {
+      username,
+      roomCode: response.room_code,
+      playerId: response.player_id!,
+      mode: response.state.mode,
+      localPlayerIds: [response.player_id!],
+    };
+    setState(response.state);
+    setSession(nextSession);
+  };
+
+  const handleSpectate = async (roomCode: string, username: string) => {
+    const response = await fetchRoom(roomCode);
+    setState(response);
+    setSession({
+      username,
+      roomCode: response.room_code,
+      playerId: null,
+      mode: response.mode,
+      localPlayerIds: [],
+      spectator: true,
+    });
   };
 
   const handleLocalJoin = async (payload: JoinRoomPayload) => {
@@ -149,7 +188,15 @@ export default function App() {
     return (
       <>
         <ThemeToggle theme={theme} onChange={setNextTheme} />
-        <HomePage onCreate={handleCreate} onJoin={handleJoin} />
+        <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((enabled) => !enabled)} />
+        <HomePage
+          onCreate={handleCreate}
+          onJoin={handleJoin}
+          onReconnect={handleReconnect}
+          onSpectate={handleSpectate}
+          publicRooms={publicRooms}
+          onRefreshRooms={refreshPublicRooms}
+        />
       </>
     );
   }
@@ -158,17 +205,19 @@ export default function App() {
     return (
       <>
         <ThemeToggle theme={theme} onChange={setNextTheme} />
+        <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((enabled) => !enabled)} />
         <LobbyPage
           state={state}
           playerId={session.playerId}
           localPlayerIds={localPlayerIds}
           connected={connected}
-          onReady={(ready) => send("player_ready", session.playerId, { ready })}
-          onStart={() => send("start_game", session.playerId)}
-          onAddBot={() => send("add_bot", session.playerId)}
-          onRemoveBot={(botId) => send("remove_bot", session.playerId, { bot_id: botId })}
+          spectator={Boolean(session.spectator)}
+          onReady={(ready) => session.playerId ? send("player_ready", session.playerId, { ready }) : toast.error("Spectators cannot ready up.")}
+          onStart={() => session.playerId ? send("start_game", session.playerId) : toast.error("Spectators cannot start games.")}
+          onAddBot={() => session.playerId ? send("add_bot", session.playerId) : toast.error("Spectators cannot add bots.")}
+          onRemoveBot={(botId) => session.playerId ? send("remove_bot", session.playerId, { bot_id: botId }) : toast.error("Spectators cannot remove bots.")}
           onLocalJoin={handleLocalJoin}
-          onChat={(message) => send("send_chat_message", session.playerId, { message })}
+          onChat={(message) => session.playerId ? send("send_chat_message", session.playerId, { message }) : toast.error("Spectators cannot chat.")}
           onLeave={leave}
         />
       </>
@@ -178,6 +227,7 @@ export default function App() {
   return (
     <>
       <ThemeToggle theme={theme} onChange={setNextTheme} />
+      <SoundToggle enabled={soundEnabled} onToggle={() => setSoundEnabled((enabled) => !enabled)} />
       <GamePage
         state={state}
         actorId={actorId}
@@ -185,10 +235,11 @@ export default function App() {
         connected={connected}
         actionPending={actionPending}
         onRoll={() => act("roll_dice")}
-        onMove={(tokenId) => act("move_token", { token_id: tokenId })}
-        onChat={(message) => send("send_chat_message", session.playerId, { message })}
-        onLeave={leave}
-      />
+      onMove={(tokenId) => act("move_token", { token_id: tokenId })}
+      onChat={(message) => session.playerId ? send("send_chat_message", session.playerId, { message }) : toast.error("Spectators cannot chat.")}
+      onRematch={() => session.playerId ? send("rematch_game", session.playerId) : toast.error("Spectators cannot start a rematch.")}
+      onLeave={leave}
+    />
     </>
   );
 }

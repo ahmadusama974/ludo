@@ -38,9 +38,7 @@ def create_room(
     settings: RoomSettings,
     mode: str = "online",
 ) -> tuple[GameState, str]:
-    if settings.rules_preset == "quick":
-        settings.rules.quick_mode = True
-        settings.rules.require_six_to_start = False
+    apply_rules_preset(settings)
 
     player_id = new_id("player")
     code = room_code()
@@ -64,7 +62,6 @@ def create_room(
 
 
 def join_room(state: GameState, username: str, color: Color) -> str:
-    ensure_waiting(state)
     username = username.strip() or "Player"
 
     existing = next((player for player in state.players if player.username.lower() == username.lower()), None)
@@ -73,6 +70,8 @@ def join_room(state: GameState, username: str, color: Color) -> str:
         log(state, "player", f"{existing.username} reconnected.")
         touch(state)
         return existing.id
+
+    ensure_waiting(state)
 
     if len(state.players) >= state.settings.max_players:
         raise GameError("Room is full.")
@@ -86,6 +85,24 @@ def join_room(state: GameState, username: str, color: Color) -> str:
     log(state, "player", f"{player.username} joined as {color}.")
     touch(state)
     return player_id
+
+
+def reconnect_by_username(state: GameState, username: str) -> str:
+    username = username.strip()
+    player = next(
+        (
+            candidate
+            for candidate in state.players
+            if not candidate.is_bot and candidate.username.lower() == username.lower()
+        ),
+        None,
+    )
+    if player is None:
+        raise GameError("No player with that username is seated in this room.")
+    player.is_connected = True
+    log(state, "player", f"{player.username} reconnected.")
+    touch(state)
+    return player.id
 
 
 def set_ready(state: GameState, player_id: str, ready: bool) -> GameState:
@@ -173,6 +190,32 @@ def start_game(state: GameState, host_id: str) -> GameState:
     state.rankings = []
     state.winner = None
     log(state, "game", "Game started.")
+    return touch(state)
+
+
+def rematch_game(state: GameState, player_id: str) -> GameState:
+    player = require_player(state, player_id)
+    if not player.is_host:
+        raise GameError("Only the host can start a rematch.")
+    if state.status == "waiting":
+        raise GameError("This room is already waiting.")
+
+    for seated in state.players:
+        seated.ready = seated.is_bot or seated.is_host
+        seated.finished_tokens_count = 0
+        seated.rank = None
+        seated.skipped_turns = 0
+        state.consecutive_sixes[seated.id] = 0
+
+    state.status = "waiting"
+    state.current_turn_player_id = None
+    state.dice_value = None
+    state.dice_rolled = False
+    state.tokens = {}
+    state.valid_moves = []
+    state.rankings = []
+    state.winner = None
+    log(state, "game", f"{player.username} started a rematch lobby.")
     return touch(state)
 
 
@@ -399,3 +442,27 @@ def ensure_active(state: GameState) -> None:
 
 def export_state(state: GameState) -> dict:
     return model_to_dict(touch(state))
+
+
+def apply_rules_preset(settings: RoomSettings) -> None:
+    if settings.rules_preset == "quick":
+        settings.rules.quick_mode = True
+        settings.rules.require_six_to_start = False
+        settings.rules.opening_assist_after = 1
+        settings.rules.capture_required_to_enter_home = False
+    elif settings.rules_preset == "strict":
+        settings.rules.quick_mode = False
+        settings.rules.require_six_to_start = True
+        settings.rules.opening_assist_after = 0
+        settings.rules.capture_required_to_enter_home = True
+        settings.rules.extra_turn_on_six = True
+        settings.rules.extra_turn_on_capture = True
+        settings.rules.extra_turn_on_finish = True
+        settings.rules.three_sixes_penalty = True
+        settings.rules.safe_tile_captures = False
+        settings.rules.bot_six_boost_enabled = False
+    elif settings.rules_preset == "casual":
+        settings.rules.quick_mode = False
+        settings.rules.require_six_to_start = True
+        settings.rules.opening_assist_after = max(settings.rules.opening_assist_after, 3)
+        settings.rules.capture_required_to_enter_home = False

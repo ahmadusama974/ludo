@@ -45,6 +45,8 @@ async def room_socket(websocket: WebSocket, room_code: str, player_id: str | Non
                     actions.remove_bot(state, actor_id, data.get("bot_id"))
                 elif message_type == "start_game":
                     actions.start_game(state, actor_id)
+                elif message_type == "rematch_game":
+                    actions.rematch_game(state, actor_id)
                 elif message_type == "send_chat_message":
                     actions.add_chat_message(state, actor_id, data.get("message", ""))
                 elif message_type == "leave_room":
@@ -69,4 +71,3 @@ async def room_socket(websocket: WebSocket, room_code: str, player_id: str | Non
                 await manager.broadcast(room_code, {"type": "state", "state": actions.export_state(state)})
             except actions.GameError:
                 pass
-

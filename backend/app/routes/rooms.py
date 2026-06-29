@@ -8,7 +8,9 @@ from app.schemas.rooms import (
     JoinRoomRequest,
     MoveTokenRequest,
     PlayerActionRequest,
+    PublicRoomResponse,
     ReadyRequest,
+    ReconnectRoomRequest,
     RemoveBotRequest,
     RoomResponse,
 )
@@ -34,10 +36,24 @@ def create_room(payload: CreateRoomRequest, request: Request):
         raise handle_error(exc) from exc
 
 
+@router.get("/public", response_model=list[PublicRoomResponse])
+def list_public_rooms(request: Request):
+    return service(request).list_public_rooms()
+
+
 @router.post("/{room_code}/join", response_model=RoomResponse)
 def join_room(room_code: str, payload: JoinRoomRequest, request: Request):
     try:
         state, player_id = service(request).join(room_code, payload.username, payload.color)
+        return RoomResponse(room_code=state.room_code, player_id=player_id, state=actions.export_state(state))
+    except actions.GameError as exc:
+        raise handle_error(exc) from exc
+
+
+@router.post("/{room_code}/reconnect", response_model=RoomResponse)
+def reconnect_room(room_code: str, payload: ReconnectRoomRequest, request: Request):
+    try:
+        state, player_id = service(request).reconnect(room_code, payload.username)
         return RoomResponse(room_code=state.room_code, player_id=player_id, state=actions.export_state(state))
     except actions.GameError as exc:
         raise handle_error(exc) from exc
@@ -70,6 +86,15 @@ def ready(room_code: str, payload: ReadyRequest, request: Request):
 def start(room_code: str, payload: PlayerActionRequest, request: Request):
     try:
         state = service(request).mutate(room_code, lambda state: actions.start_game(state, payload.player_id))
+        return actions.export_state(state)
+    except actions.GameError as exc:
+        raise handle_error(exc) from exc
+
+
+@router.post("/{room_code}/rematch")
+def rematch(room_code: str, payload: PlayerActionRequest, request: Request):
+    try:
+        state = service(request).mutate(room_code, lambda state: actions.rematch_game(state, payload.player_id))
         return actions.export_state(state)
     except actions.GameError as exc:
         raise handle_error(exc) from exc

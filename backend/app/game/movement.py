@@ -61,6 +61,19 @@ def preview_move(state: GameState, token: Token, dice_value: int) -> ValidMove |
     if new_progress > FINISH_PROGRESS:
         return None
 
+    if token.state == "active" and new_progress >= TRACK_LENGTH and not can_enter_home_lane(state, token):
+        wrapped_progress = new_progress % TRACK_LENGTH
+        destination = absolute_path_index(token.color, wrapped_progress)
+        captures = captures_at(state, token.player_id, destination)
+        return ValidMove(
+            token_id=token.id,
+            from_state=token.state,
+            to_state="active",
+            distance=dice_value,
+            destination_path_index=destination,
+            captures=captures,
+        )
+
     if new_progress == FINISH_PROGRESS:
         return ValidMove(
             token_id=token.id,
@@ -94,6 +107,7 @@ def preview_move(state: GameState, token: Token, dice_value: int) -> ValidMove |
 
 def apply_valid_move(state: GameState, move: ValidMove) -> tuple[list[Token], bool]:
     token = state.tokens[move.token_id]
+    previous_progress = token_progress(token)
     captured: list[Token] = []
     finished = False
 
@@ -102,12 +116,13 @@ def apply_valid_move(state: GameState, move: ValidMove) -> tuple[list[Token], bo
         if move.from_state == "home":
             token.position = 0
         else:
-            token.position = token_progress(token) + move.distance
+            next_progress = previous_progress + move.distance
+            token.position = next_progress % TRACK_LENGTH if next_progress >= TRACK_LENGTH else next_progress
         token.path_index = move.destination_path_index
         token.final_path_index = None
     elif move.to_state == "final_path":
         token.state = "final_path"
-        token.position = token_progress(token) + move.distance
+        token.position = previous_progress + move.distance
         token.path_index = None
         token.final_path_index = move.destination_final_path_index
     elif move.to_state == "finished":
@@ -128,6 +143,9 @@ def apply_valid_move(state: GameState, move: ValidMove) -> tuple[list[Token], bo
             captured_token.final_path_index = None
             captured_token.is_finished = False
 
+    if captured:
+        token.has_captured = True
+
     state.board = rebuild_board(state.tokens)
     return captured, finished
 
@@ -143,6 +161,10 @@ def captures_at(state: GameState, player_id: str, path_index: int) -> list[str]:
         if token.state == "active" and token.path_index == path_index:
             captures.append(token.id)
     return captures
+
+
+def can_enter_home_lane(state: GameState, token: Token) -> bool:
+    return not state.settings.rules.capture_required_to_enter_home or token.has_captured
 
 
 def opening_assist_available(state: GameState, player_id: str) -> bool:

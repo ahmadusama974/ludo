@@ -5,9 +5,10 @@ const KEY = "ludo-royale-session";
 export interface Session {
   username: string;
   roomCode: string;
-  playerId: string;
+  playerId: string | null;
   mode: Mode;
   localPlayerIds: string[];
+  spectator?: boolean;
 }
 
 export function loadSession(): Session | null {
@@ -26,4 +27,3 @@ export function saveSession(session: Session) {
 export function clearSession() {
   localStorage.removeItem(KEY);
 }
-

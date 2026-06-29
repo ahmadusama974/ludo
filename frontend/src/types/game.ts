@@ -2,10 +2,13 @@ export type Color = "red" | "blue" | "green" | "yellow";
 export type TokenState = "home" | "active" | "final_path" | "finished";
 export type RoomStatus = "waiting" | "active" | "finished";
 export type Mode = "online" | "local";
+export type RulesPreset = "standard" | "quick" | "casual" | "strict";
+export type Speed = "slow" | "normal" | "fast";
 
 export interface RuleSettings {
   require_six_to_start: boolean;
   opening_assist_after: number;
+  capture_required_to_enter_home: boolean;
   extra_turn_on_six: boolean;
   extra_turn_on_capture: boolean;
   extra_turn_on_finish: boolean;
@@ -19,7 +22,9 @@ export interface RoomSettings {
   max_players: number;
   private_room: boolean;
   allow_bots: boolean;
-  rules_preset: "standard" | "quick";
+  rules_preset: RulesPreset;
+  bot_speed: Speed;
+  animation_speed: Speed;
   rules: RuleSettings;
 }
 
@@ -41,6 +46,7 @@ export interface Token {
   player_id: string;
   color: Color;
   token_number: number;
+  has_captured: boolean;
   state: TokenState;
   position: number;
   path_index: number | null;
@@ -119,7 +125,9 @@ export interface CreateRoomPayload {
   max_players: number;
   private_room: boolean;
   allow_bots: boolean;
-  rules_preset: "standard" | "quick";
+  rules_preset: RulesPreset;
+  bot_speed: Speed;
+  animation_speed: Speed;
   rules?: Partial<RuleSettings>;
   mode?: Mode;
 }
@@ -127,4 +135,18 @@ export interface CreateRoomPayload {
 export interface JoinRoomPayload {
   username: string;
   color: Color;
+}
+
+export interface ReconnectRoomPayload {
+  username: string;
+}
+
+export interface PublicRoom {
+  room_code: string;
+  host_username: string;
+  player_count: number;
+  max_players: number;
+  rules_preset: string;
+  allow_bots: boolean;
+  status: RoomStatus;
 }

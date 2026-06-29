@@ -7,6 +7,8 @@ Color = Literal["red", "blue", "green", "yellow"]
 TokenState = Literal["home", "active", "final_path", "finished"]
 RoomStatus = Literal["waiting", "active", "finished"]
 GameMode = Literal["local", "online"]
+RulesPreset = Literal["standard", "quick", "casual", "strict"]
+Speed = Literal["slow", "normal", "fast"]
 
 COLORS: list[Color] = ["red", "blue", "green", "yellow"]
 
@@ -18,6 +20,7 @@ def now_iso() -> str:
 class RuleSettings(BaseModel):
     require_six_to_start: bool = True
     opening_assist_after: int = Field(default=3, ge=0, le=12)
+    capture_required_to_enter_home: bool = True
     extra_turn_on_six: bool = True
     extra_turn_on_capture: bool = True
     extra_turn_on_finish: bool = True
@@ -31,7 +34,9 @@ class RoomSettings(BaseModel):
     max_players: int = 4
     private_room: bool = False
     allow_bots: bool = True
-    rules_preset: Literal["standard", "quick"] = "standard"
+    rules_preset: RulesPreset = "standard"
+    bot_speed: Speed = "normal"
+    animation_speed: Speed = "normal"
     rules: RuleSettings = Field(default_factory=RuleSettings)
 
 
@@ -53,6 +58,7 @@ class Token(BaseModel):
     player_id: str
     color: Color
     token_number: int
+    has_captured: bool = False
     state: TokenState = "home"
     position: int = -1
     path_index: int | None = None

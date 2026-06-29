@@ -6,9 +6,10 @@ interface Props {
   state: GameState;
   open: boolean;
   onClose: () => void;
+  onLeave: () => void;
 }
 
-export function WinnerModal({ state, open, onClose }: Props) {
+export function WinnerModal({ state, open, onClose, onLeave }: Props) {
   if (!open) return null;
   const ranked = state.rankings
     .map((id) => state.players.find((player) => player.id === id))
@@ -49,8 +50,23 @@ export function WinnerModal({ state, open, onClose }: Props) {
             </div>
           ))}
         </div>
+        {state.status === "finished" && (
+          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+            <button
+              onClick={onClose}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-800 hover:bg-slate-50"
+            >
+              Back to Board
+            </button>
+            <button
+              onClick={onLeave}
+              className="rounded-lg bg-slate-950 px-4 py-3 text-sm font-black text-white hover:bg-slate-800"
+            >
+              Leave Game
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-

@@ -15,12 +15,13 @@ export function useRoomSocket({ roomCode, playerId, onState, onError }: Options)
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!roomCode || !playerId) {
+    if (!roomCode) {
       return;
     }
 
     let disposed = false;
-    const url = `${WS_BASE}/ws/rooms/${roomCode}?player_id=${encodeURIComponent(playerId)}`;
+    const query = playerId ? `?player_id=${encodeURIComponent(playerId)}` : "";
+    const url = `${WS_BASE}/ws/rooms/${roomCode}${query}`;
     const socket = new WebSocket(url);
     socketRef.current = socket;
 
