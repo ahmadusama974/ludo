@@ -3,20 +3,36 @@ import type { Theme } from "../../stores/theme";
 
 interface Props {
   theme: Theme;
-  onToggle: () => void;
+  onChange: (theme: Theme) => void;
 }
 
-export function ThemeToggle({ theme, onToggle }: Props) {
-  const dark = theme === "dark";
-
+export function ThemeToggle({ theme, onChange }: Props) {
   return (
-    <button
-      onClick={onToggle}
-      className="fixed bottom-4 right-4 z-[60] grid h-11 w-11 place-items-center rounded-lg border border-slate-200 bg-white text-slate-900 shadow-token transition hover:-translate-y-0.5 hover:bg-slate-50"
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      title={dark ? "Light mode" : "Dark mode"}
+    <div
+      className="theme-toggle fixed bottom-4 right-4 z-[60] grid grid-cols-2 rounded-lg p-1 shadow-token"
+      role="group"
+      aria-label="Color theme"
     >
-      {dark ? <Sun size={18} /> : <Moon size={18} />}
-    </button>
+      <button
+        type="button"
+        onClick={() => onChange("light")}
+        className={theme === "light" ? "theme-toggle-option is-active" : "theme-toggle-option"}
+        aria-pressed={theme === "light"}
+        title="Light mode"
+      >
+        <Sun size={16} />
+        <span>Light</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onChange("dark")}
+        className={theme === "dark" ? "theme-toggle-option is-active" : "theme-toggle-option"}
+        aria-pressed={theme === "dark"}
+        title="Dark mode"
+      >
+        <Moon size={16} />
+        <span>Dark</span>
+      </button>
+    </div>
   );
 }

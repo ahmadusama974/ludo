@@ -16,13 +16,13 @@ export function LudoTile({ tile, row, col }: Props) {
   return (
     <div
       className={clsx(
-        "board-cell relative overflow-hidden border border-white/70",
-        tile ? "bg-white" : "bg-white/25",
-        tile?.type === "track" && "bg-white",
-        tile?.type === "safe" && "bg-amber-50",
-        tile?.type === "final" && "checker",
-        tile?.type === "home" && "checker",
-        tile?.type === "finish" && "bg-slate-950",
+        "ludo-tile board-cell relative overflow-hidden border",
+        !tile && "ludo-tile-empty",
+        tile?.type === "track" && "ludo-tile-track",
+        tile?.type === "safe" && "ludo-tile-safe",
+        tile?.type === "final" && "ludo-tile-final",
+        tile?.type === "home" && "ludo-tile-home",
+        tile?.type === "finish" && "ludo-tile-finish",
       )}
       style={{
         backgroundColor:

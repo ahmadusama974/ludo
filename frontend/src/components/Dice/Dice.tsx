@@ -36,7 +36,7 @@ export function Dice({ value, canRoll, rollingKey, onRoll }: Props) {
           <span
             key={index}
             className={clsx(
-              "rounded-full",
+              "dice-pip rounded-full",
               value && pipMap[value]?.includes(index) ? "bg-white" : "bg-transparent",
             )}
           />

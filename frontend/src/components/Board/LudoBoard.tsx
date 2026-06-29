@@ -124,8 +124,8 @@ export function LudoBoard({ state, canAct, onMove }: Props) {
 
   return (
     <section className="mx-auto w-full max-w-[min(82vh,760px)]">
-      <div className="board-shell aspect-square rounded-lg border-4 border-slate-950 bg-white p-1 shadow-board">
-        <div className="relative h-full w-full overflow-hidden rounded-md border border-slate-200">
+      <div className="board-shell aspect-square rounded-lg border-4 p-1 shadow-board">
+        <div className="board-inner relative h-full w-full overflow-hidden rounded-md border">
           <div className="grid h-full w-full grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))]">
           {Array.from({ length: 15 }).map((_, row) =>
             Array.from({ length: 15 }).map((__, col) => (

@@ -68,6 +68,7 @@ export default function App() {
   }, [state?.game_log]);
 
   const localPlayerIds = useMemo(() => session?.localPlayerIds ?? [], [session?.localPlayerIds]);
+  const setNextTheme = useCallback((next: Theme) => setTheme(next), []);
   const actorId = useMemo(() => {
     if (!state || !session) return null;
     if (session.mode === "local" && state.current_turn_player_id && localPlayerIds.includes(state.current_turn_player_id)) {
@@ -147,7 +148,7 @@ export default function App() {
   if (!session || !state) {
     return (
       <>
-        <ThemeToggle theme={theme} onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))} />
+        <ThemeToggle theme={theme} onChange={setNextTheme} />
         <HomePage onCreate={handleCreate} onJoin={handleJoin} />
       </>
     );
@@ -156,38 +157,38 @@ export default function App() {
   if (state.status === "waiting") {
     return (
       <>
-      <ThemeToggle theme={theme} onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))} />
-      <LobbyPage
-        state={state}
-        playerId={session.playerId}
-        localPlayerIds={localPlayerIds}
-        connected={connected}
-        onReady={(ready) => send("player_ready", session.playerId, { ready })}
-        onStart={() => send("start_game", session.playerId)}
-        onAddBot={() => send("add_bot", session.playerId)}
-        onRemoveBot={(botId) => send("remove_bot", session.playerId, { bot_id: botId })}
-        onLocalJoin={handleLocalJoin}
-        onChat={(message) => send("send_chat_message", session.playerId, { message })}
-        onLeave={leave}
-      />
+        <ThemeToggle theme={theme} onChange={setNextTheme} />
+        <LobbyPage
+          state={state}
+          playerId={session.playerId}
+          localPlayerIds={localPlayerIds}
+          connected={connected}
+          onReady={(ready) => send("player_ready", session.playerId, { ready })}
+          onStart={() => send("start_game", session.playerId)}
+          onAddBot={() => send("add_bot", session.playerId)}
+          onRemoveBot={(botId) => send("remove_bot", session.playerId, { bot_id: botId })}
+          onLocalJoin={handleLocalJoin}
+          onChat={(message) => send("send_chat_message", session.playerId, { message })}
+          onLeave={leave}
+        />
       </>
     );
   }
 
   return (
     <>
-    <ThemeToggle theme={theme} onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))} />
-    <GamePage
-      state={state}
-      actorId={actorId}
-      localPlayerIds={localPlayerIds}
-      connected={connected}
-      actionPending={actionPending}
-      onRoll={() => act("roll_dice")}
-      onMove={(tokenId) => act("move_token", { token_id: tokenId })}
-      onChat={(message) => send("send_chat_message", session.playerId, { message })}
-      onLeave={leave}
-    />
+      <ThemeToggle theme={theme} onChange={setNextTheme} />
+      <GamePage
+        state={state}
+        actorId={actorId}
+        localPlayerIds={localPlayerIds}
+        connected={connected}
+        actionPending={actionPending}
+        onRoll={() => act("roll_dice")}
+        onMove={(tokenId) => act("move_token", { token_id: tokenId })}
+        onChat={(message) => send("send_chat_message", session.playerId, { message })}
+        onLeave={leave}
+      />
     </>
   );
 }
