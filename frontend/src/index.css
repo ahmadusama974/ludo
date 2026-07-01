@@ -181,6 +181,81 @@ button:not(.ludo-token):not(:disabled):hover::after {
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
 }
 
+.brand-logo {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: visible;
+  filter:
+    drop-shadow(0 14px 22px rgba(15, 23, 42, 0.24))
+    drop-shadow(0 0 24px rgba(251, 191, 36, 0.26));
+}
+
+.brand-logo-image {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.brand-title {
+  font-family: Copperplate, "Copperplate Gothic Light", "Cinzel", Georgia, serif;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #78350f !important;
+  -webkit-text-fill-color: #78350f;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.78),
+    0 3px 8px rgba(180, 83, 9, 0.16);
+}
+
+.dark .brand-title {
+  background: linear-gradient(180deg, #fff7ad 0%, #f59e0b 42%, #b45309 58%, #fff1a8 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  text-shadow:
+    0 2px 0 rgba(69, 26, 3, 0.4),
+    0 10px 22px rgba(251, 191, 36, 0.28);
+}
+
+.brand-logo-large {
+  height: 132px;
+  width: 132px;
+}
+
+.brand-logo-medium {
+  height: 96px;
+  width: 96px;
+}
+
+.brand-logo-small {
+  height: 90px;
+  width: 90px;
+}
+
+.dark .brand-logo {
+  filter:
+    drop-shadow(0 16px 26px rgba(0, 0, 0, 0.48))
+    drop-shadow(0 0 28px rgba(251, 191, 36, 0.2));
+}
+
+@media (max-width: 520px) {
+  .brand-logo-large {
+    height: 88px;
+    width: 88px;
+  }
+
+  .brand-logo-small {
+    height: 64px;
+    width: 64px;
+  }
+}
+
 .sound-toggle {
   box-sizing: border-box;
   width: 156px;

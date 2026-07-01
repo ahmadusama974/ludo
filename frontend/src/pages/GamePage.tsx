@@ -7,6 +7,7 @@ import { GameLog } from "../components/GameLog/GameLog";
 import { LudoBoard } from "../components/Board/LudoBoard";
 import { PlayerPanel } from "../components/PlayerPanel/PlayerPanel";
 import { WinnerModal } from "../components/WinnerModal/WinnerModal";
+import { BrandLogo } from "../components/BrandLogo/BrandLogo";
 
 interface Props {
   state: GameState;
@@ -41,9 +42,12 @@ export function GamePage({ state, actorId, localPlayerIds, connected, actionPend
         </div>
       )}
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/70 bg-white/85 p-3 shadow-token backdrop-blur">
-        <div>
-          <p className="text-xs font-black uppercase tracking-normal text-slate-500">Room {state.room_code}</p>
-          <h1 className="text-2xl font-black text-slate-950 sm:text-3xl">Ludo Royale</h1>
+        <div className="flex items-center gap-3">
+          <BrandLogo size="small" />
+          <div>
+            <p className="text-xs font-black uppercase tracking-normal text-slate-500">Room {state.room_code}</p>
+            <h1 className="brand-title text-2xl font-black text-slate-950 sm:text-3xl">Ludo Royale</h1>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <button

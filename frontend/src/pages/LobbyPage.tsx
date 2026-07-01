@@ -3,6 +3,7 @@ import { Bot, Copy, Play, Plus, Trash2, UserPlus } from "lucide-react";
 import type { Color, GameState, JoinRoomPayload, Player } from "../types/game";
 import { ChatPanel } from "../components/ChatPanel/ChatPanel";
 import { PlayerPanel } from "../components/PlayerPanel/PlayerPanel";
+import { BrandLogo } from "../components/BrandLogo/BrandLogo";
 import { COLORS, colorHex, readableColor } from "../utils/colors";
 
 interface Props {
@@ -48,18 +49,21 @@ export function LobbyPage({
         </div>
       )}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/70 bg-white/85 p-4 shadow-token backdrop-blur">
-        <div>
-          <p className="text-xs font-black uppercase tracking-normal text-slate-500">Room</p>
-          <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-black text-slate-950">{state.room_code}</h1>
-            <button
-              onClick={() => navigator.clipboard?.writeText(state.room_code)}
-              className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              aria-label="Copy room code"
-              title="Copy"
-            >
-              <Copy size={16} />
-            </button>
+        <div className="flex items-center gap-3">
+          <BrandLogo size="small" />
+          <div>
+            <h1 className="brand-title text-2xl font-black text-slate-950 sm:text-3xl">Ludo Royale</h1>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-black uppercase tracking-normal text-slate-500">Room {state.room_code}</p>
+              <button
+                onClick={() => navigator.clipboard?.writeText(state.room_code)}
+                className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                aria-label="Copy room code"
+                title="Copy"
+              >
+                <Copy size={16} />
+              </button>
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

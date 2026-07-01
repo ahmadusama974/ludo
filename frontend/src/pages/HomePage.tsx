@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Eye, Gamepad2, Lock, RefreshCw, Settings, UsersRound } from "lucide-react";
+import { Eye, Lock, RefreshCw, Settings, UsersRound } from "lucide-react";
 import type {
   Color,
   CreateRoomPayload,
@@ -13,6 +13,7 @@ import type {
 import { COLORS, colorHex, readableColor } from "../utils/colors";
 import { SettingsModal } from "../components/SettingsModal/SettingsModal";
 import { loadIdentity, saveIdentity } from "../stores/identity";
+import { BrandLogo } from "../components/BrandLogo/BrandLogo";
 
 interface Props {
   onCreate: (payload: CreateRoomPayload) => Promise<void>;
@@ -163,11 +164,9 @@ export function HomePage({ onCreate, onJoin, onReconnect, onSpectate, publicRoom
     <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-lg bg-slate-950 text-white shadow-token">
-            <Gamepad2 size={25} />
-          </span>
+          <BrandLogo size="large" />
           <div>
-            <h1 className="text-3xl font-black text-slate-950 sm:text-4xl">Ludo Royale</h1>
+            <h1 className="brand-title text-3xl font-black text-slate-950 sm:text-4xl">Ludo Royale</h1>
             <p className="text-sm font-bold text-slate-600">Local pass-and-play and realtime rooms</p>
           </div>
         </div>
